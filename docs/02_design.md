@@ -135,8 +135,191 @@ The risk is that section_id could be stored inconsistently. The composite foreig
 
 ## Relational algebra
 
-_To be written._
+Notation: σ = selection, π = projection, ⋈ = natural join (on the shared key columns), − = difference, ÷ = division, γ = grouping with aggregate. Attribute names are written as in the relations of the mapping section.
+
+**RA-1. Students of the department with code 'CS'**
+π student_no, name (σ code = 'CS' (student ⋈ department))
+
+**RA-2. Courses of 4 or more credits with their department**
+π course_code, title, credits (σ credits >= 4 (course ⋈ department))
+
+**RA-3. Students who passed a course (score 60 or more)**
+π student_no, course_code (σ final_score >= 60 (student ⋈ enrollment ⋈ section ⋈ course))
+
+**RA-4. Timetable of one student in one semester**
+π course_code, title, weekday, start_period, end_period, building, room_no
+(σ student_no = 'S0001' ∧ semester.name = 'Fall 2026' ∧ status = 'active'
+(student ⋈ enrollment ⋈ section ⋈ course ⋈ semester ⋈ section_meeting ⋈ classroom))
+
+**RA-5. Seats taken in each section**
+γ section_id; COUNT(enrollment_id) → seats_taken (σ status = 'active' (enrollment))
+
+**RA-6. Students with no enrollment in a given semester**
+π student_id (student) − π student_id (σ semester.name = 'Fall 2026' (enrollment ⋈ section ⋈ semester))
+
+**RA-7. Invoices not fully paid**
+Let PAID = γ invoice_id; SUM(amount) → paid (payment).
+π invoice_id, student_id, amount, paid (σ amount > paid (invoice ⋈ PAID))
+Invoices with no payment at all need a left outer join, because they have no row in PAID.
+
+**RA-8. Students who passed every prerequisite of course 'DB301'**
+Let PASSED = π student_id, course_id (σ final_score >= 60 (enrollment ⋈ section)).
+Let PREREQ = π required_course_id → course_id (σ course_id = (π course_id (σ course_code = 'DB301' (course))) (course_prerequisite)).
+PASSED ÷ PREREQ
+This is the expression behind BR-05.
+
+Each expression is meant to be written later as an SQL query on the same tables, so the group can show that the algebra and the SQL answer the same question.
 
 ## Data dictionary
 
-_To be written._
+Types are logical. Esa sets the exact lengths and character set in the physical design. PK = primary key, FK = foreign key, UK = unique, NN = not null.
+
+### department
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| department_id | int | PK | Surrogate identifier |
+| code | varchar | UK, NN | Short department code |
+| name | varchar | NN | Department name |
+
+### student
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| student_id | int | PK | Surrogate identifier |
+| student_no | varchar | UK, NN | Student number used by the university |
+| name | varchar | NN | Full name |
+| gender | char | | Gender code |
+| email | varchar | UK, NN | Email address |
+| enrolled_on | date | NN | Date the student joined |
+| status | varchar | NN | active or inactive (BR-19) |
+| department_id | int | FK, NN | Department of the student |
+
+### teacher
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| teacher_id | int | PK | Surrogate identifier |
+| staff_no | varchar | UK, NN | Staff number |
+| name | varchar | NN | Full name |
+| email | varchar | UK, NN | Email address |
+| title | varchar | | Academic title |
+| status | varchar | NN | active or inactive |
+| department_id | int | FK, NN | Department of the teacher |
+
+### course
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| course_id | int | PK | Surrogate identifier |
+| course_code | varchar | UK, NN | Course code |
+| title | varchar | NN | Course title |
+| credits | tinyint | NN | Credit value, greater than 0 |
+| department_id | int | FK, NN | Offering department |
+
+### course_prerequisite
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| course_id | int | PK, FK | The course that has a prerequisite |
+| required_course_id | int | PK, FK | The course that must be passed first |
+
+### semester
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| semester_id | int | PK | Surrogate identifier |
+| name | varchar | UK, NN | Semester name, for example Fall 2026 |
+| start_date | date | NN | First day |
+| end_date | date | NN | Last day, after start_date |
+| reg_start | date | NN | Registration opens (BR-12) |
+| reg_end | date | NN | Registration closes |
+
+### classroom
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| classroom_id | int | PK | Surrogate identifier |
+| building | varchar | NN, UK with room_no | Building name |
+| room_no | varchar | NN, UK with building | Room number |
+| capacity | smallint | NN | Number of seats, greater than 0 (BR-04) |
+
+### section
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| section_id | int | PK | Surrogate identifier |
+| course_id | int | FK, NN | Course taught |
+| semester_id | int | FK, NN | Semester |
+| section_no | tinyint | NN | Section number; UK with course and semester |
+| teacher_id | int | FK, NN | Responsible teacher |
+| capacity | smallint | NN | Seat limit (BR-03, BR-04) |
+
+### section_meeting
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| meeting_id | int | PK | Surrogate identifier |
+| section_id | int | FK, NN | Section that meets |
+| classroom_id | int | FK, NN | Room used (BR-08) |
+| weekday | tinyint | NN | 1 to 7 |
+| start_period | tinyint | NN | First teaching period |
+| end_period | tinyint | NN | Last teaching period, not before start_period |
+
+### enrollment
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| enrollment_id | int | PK | Surrogate identifier |
+| student_id | int | FK, NN | Student |
+| section_id | int | FK, NN | Section; UK with student_id (BR-02) |
+| enrolled_on | date | NN | Date of enrollment |
+| status | varchar | NN | active or dropped |
+| final_score | decimal | | Empty or 0 to 100 (BR-13) |
+
+### class_session
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| session_id | int | PK | Surrogate identifier |
+| section_id | int | FK, NN | Section |
+| session_date | date | NN | Date of the class |
+| topic | varchar | | Topic taught |
+
+### attendance
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| enrollment_id | int | PK, FK | Enrollment marked |
+| session_id | int | PK, FK | Class session |
+| section_id | int | FK, NN | Repeated on purpose to enforce BR-16 |
+| mark | varchar | NN | present, absent, late or excused (BR-15) |
+
+### invoice
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| invoice_id | int | PK | Surrogate identifier |
+| student_id | int | FK, NN | Student billed |
+| semester_id | int | FK, NN | Semester billed; UK with student_id (FR-11) |
+| amount | decimal | NN | Amount in CNY, greater than 0 (BR-17) |
+| issue_date | date | NN | Date issued |
+| due_date | date | NN | Payment due date (BR-11) |
+
+### payment
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| payment_id | int | PK | Surrogate identifier |
+| invoice_id | int | FK, NN | Invoice paid |
+| amount | decimal | NN | Amount paid, greater than 0 (BR-17, BR-18) |
+| paid_at | datetime | NN | Time of payment |
+| method | varchar | NN | Payment method |
+| reference | varchar | | Receipt or transaction reference |
+
+### user_account
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| account_id | int | PK | Surrogate identifier |
+| login_name | varchar | UK, NN | Login name (BR-01) |
+| password_hash | varchar | NN | Salted hash, never a plain password |
+| role | varchar | NN | administrator, registrar, teacher, student or finance |
+| status | varchar | NN | active or inactive |
+| student_id | int | FK, UK | Set for student accounts only |
+| teacher_id | int | FK, UK | Set for teacher accounts only |
+
+### grade_audit
+| Column | Type | Key | Meaning |
+|---|---|---|---|
+| audit_id | int | PK | Surrogate identifier |
+| enrollment_id | int | FK, NN | Enrollment whose score changed |
+| old_score | decimal | | Score before the change |
+| new_score | decimal | | Score after the change |
+| changed_by | int | FK, NN | Account that made the change (BR-14) |
+| changed_at | datetime | NN | Time of the change |
