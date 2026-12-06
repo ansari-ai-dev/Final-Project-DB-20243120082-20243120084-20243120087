@@ -323,3 +323,22 @@ Types are logical. Esa sets the exact lengths and character set in the physical 
 | new_score | decimal | | Score after the change |
 | changed_by | int | FK, NN | Account that made the change (BR-14) |
 | changed_at | datetime | NN | Time of the change |
+
+## Requirements traceability
+
+| Requirement | Entities and relationships |
+|---|---|
+| FR-01 | student, department |
+| FR-02 | teacher, department |
+| FR-03 | department, course, course_prerequisite |
+| FR-04 | semester |
+| FR-05 | section, course, semester, teacher |
+| FR-06 | enrollment, student, section |
+| FR-07 | class_session, attendance, enrollment |
+| FR-08 | enrollment (final_score), grade_audit |
+| FR-09 | classroom, section_meeting |
+| FR-10 | section_meeting, section, enrollment, classroom (queries) |
+| FR-11 | invoice, student, semester |
+| FR-12 | payment, invoice |
+| FR-13 | user_account |
+| FR-14 | existing entities (queries and views) |
