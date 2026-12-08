@@ -35,7 +35,7 @@ Rules used:
 - invoice (invoice_id PK, student_id FK -> student, semester_id FK -> semester, amount, issue_date, due_date; UK (student_id, semester_id))
 - payment (payment_id PK, invoice_id FK -> invoice, amount, paid_at, method, reference)
 - user_account (account_id PK, login_name UK, password_hash, role, status, student_id FK UK -> student, teacher_id FK UK -> teacher)
-- grade_audit (audit_id PK, enrollment_id FK -> enrollment, old_score, new_score, changed_by FK -> user_account, changed_at)
+- grade_audit (audit_id PK, enrollment_id FK -> enrollment, old_score, new_score, changed_by (varchar, filled from USER(), no foreign key), changed_at)
 
 ### Many-to-many relationships resolved
 
@@ -45,9 +45,10 @@ Rules used:
 
 ### Design decisions
 
+- grade_audit.changed_by stores the database user (the value of USER()) as text, with no foreign key, so audit history is kept even if an account is changed or removed.
 - Calculated values (seats taken, invoice balance, attendance rate) are not stored. They are computed by queries, so they can never disagree with the real rows.
 - BR-16 is enforced by composite foreign keys in attendance, so a mark can only link an enrollment and a class session of the same section.
-- user_account has two nullable unique foreign keys, with a CHECK so a row never links to both a student and a teacher.
+- user_account has two nullable unique foreign keys. A CHECK makes the role match which key is set: a student account has only student_id, a teacher account has only teacher_id, and administrator, registrar and finance accounts have neither.
 
 ## Functional dependencies
 Notation: A -> B means A determines B. Only dependencies that hold under the business rules are listed.
@@ -313,6 +314,15 @@ Types are logical. Esa sets the exact lengths and character set in the physical 
 | status | varchar | NN | active or inactive |
 | student_id | int | FK, UK | Set for student accounts only |
 | teacher_id | int | FK, UK | Set for teacher accounts only |
+Constraint:
+
+```sql
+CHECK (
+  (role = 'student' AND student_id IS NOT NULL AND teacher_id IS NULL)
+  OR (role = 'teacher' AND teacher_id IS NOT NULL AND student_id IS NULL)
+  OR (role IN ('administrator','registrar','finance') AND student_id IS NULL AND teacher_id IS NULL)
+)
+```
 
 ### grade_audit
 | Column | Type | Key | Meaning |
@@ -321,7 +331,7 @@ Types are logical. Esa sets the exact lengths and character set in the physical 
 | enrollment_id | int | FK, NN | Enrollment whose score changed |
 | old_score | decimal | | Score before the change |
 | new_score | decimal | | Score after the change |
-| changed_by | int | FK, NN | Account that made the change (BR-14) |
+| changed_by | varchar | NN | Database user that made the change, stored from USER() (BR-14). No foreign key, so the history survives account changes |
 | changed_at | datetime | NN | Time of the change |
 
 ## Requirements traceability

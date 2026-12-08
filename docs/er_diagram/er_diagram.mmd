@@ -2,8 +2,8 @@ erDiagram
   department ||--o{ student : "has"
   department ||--o{ teacher : "employs"
   department ||--o{ course : "offers"
-  course ||--o{ course_prerequisite : "is"
-  course ||--o{ course_prerequisite : "required by"
+  course ||--o{ course_prerequisite : "needs"
+  course ||--o{ course_prerequisite : "needed by"
   course ||--o{ section : "scheduled as"
   semester ||--o{ section : "contains"
   semester ||--o{ invoice : "billed in"
@@ -13,14 +13,13 @@ erDiagram
   section ||--o{ class_session : "has"
   section ||--o{ enrollment : "receives"
   student ||--o{ enrollment : "makes"
-  enrollment ||--o{ attendance : "marked"
+  enrollment ||--o{ attendance : "marks"
   class_session ||--o{ attendance : "records"
-  enrollment ||--o{ grade_audit : "changes logged"
-  user_account ||--o{ grade_audit : "changed by"
+  enrollment ||--o{ grade_audit : "audited"
   student ||--o{ invoice : "owes"
   invoice ||--o{ payment : "paid by"
-  student |o--o| user_account : "logs in as"
-  teacher |o--o| user_account : "logs in as"
+  student |o--o| user_account : "student login"
+  teacher |o--o| user_account : "teacher login"
 
   department { int department_id PK
     varchar code UK
@@ -106,5 +105,5 @@ erDiagram
     int enrollment_id FK
     decimal old_score
     decimal new_score
-    int changed_by FK
+    varchar changed_by
     datetime changed_at }
