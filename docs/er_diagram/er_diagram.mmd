@@ -1,0 +1,109 @@
+erDiagram
+  department ||--o{ student : "has"
+  department ||--o{ teacher : "employs"
+  department ||--o{ course : "offers"
+  course ||--o{ course_prerequisite : "needs"
+  course ||--o{ course_prerequisite : "needed by"
+  course ||--o{ section : "scheduled as"
+  semester ||--o{ section : "contains"
+  semester ||--o{ invoice : "billed in"
+  teacher ||--o{ section : "teaches"
+  section ||--o{ section_meeting : "meets"
+  classroom ||--o{ section_meeting : "hosts"
+  section ||--o{ class_session : "has"
+  section ||--o{ enrollment : "receives"
+  student ||--o{ enrollment : "makes"
+  enrollment ||--o{ attendance : "marks"
+  class_session ||--o{ attendance : "records"
+  enrollment ||--o{ grade_audit : "audited"
+  student ||--o{ invoice : "owes"
+  invoice ||--o{ payment : "paid by"
+  student |o--o| user_account : "student login"
+  teacher |o--o| user_account : "teacher login"
+
+  department { int department_id PK
+    varchar code UK
+    varchar name }
+  student { int student_id PK
+    varchar student_no UK
+    varchar name
+    char gender
+    varchar email UK
+    date enrolled_on
+    varchar status
+    int department_id FK }
+  teacher { int teacher_id PK
+    varchar staff_no UK
+    varchar name
+    varchar email UK
+    varchar title
+    varchar status
+    int department_id FK }
+  course { int course_id PK
+    varchar course_code UK
+    varchar title
+    tinyint credits
+    int department_id FK }
+  course_prerequisite { int course_id PK, FK
+    int required_course_id PK, FK }
+  semester { int semester_id PK
+    varchar name UK
+    date start_date
+    date end_date
+    date reg_start
+    date reg_end }
+  classroom { int classroom_id PK
+    varchar building
+    varchar room_no
+    smallint capacity }
+  section { int section_id PK
+    int course_id FK
+    int semester_id FK
+    tinyint section_no
+    int teacher_id FK
+    smallint capacity }
+  section_meeting { int meeting_id PK
+    int section_id FK
+    int classroom_id FK
+    tinyint weekday
+    tinyint start_period
+    tinyint end_period }
+  enrollment { int enrollment_id PK
+    int student_id FK
+    int section_id FK
+    date enrolled_on
+    varchar status
+    decimal final_score }
+  class_session { int session_id PK
+    int section_id FK
+    date session_date
+    varchar topic }
+  attendance { int enrollment_id PK, FK
+    int session_id PK, FK
+    int section_id FK
+    varchar mark }
+  invoice { int invoice_id PK
+    int student_id FK
+    int semester_id FK
+    decimal amount
+    date issue_date
+    date due_date }
+  payment { int payment_id PK
+    int invoice_id FK
+    decimal amount
+    datetime paid_at
+    varchar method
+    varchar reference }
+  user_account { int account_id PK
+    varchar login_name UK
+    varchar password_hash
+    varchar role
+    varchar status
+    int student_id FK
+    int teacher_id FK }
+  grade_audit { int audit_id PK
+    int enrollment_id FK
+    decimal old_score
+    decimal new_score
+    varchar changed_by
+    datetime changed_at }
