@@ -10,6 +10,20 @@ Source: `er_diagram/er_diagram.mmd`. Picture: `er_diagram/er_diagram.png`.
 
 The design has 16 entities. Each entity has a surrogate integer primary key (`..._id`) and, where the business uses a number or code, a separate unique key (for example `student_no`, `course_code`).
 
+### Conceptual diagram
+
+Source: `er_diagram/er_conceptual.mmd`. Picture: `er_diagram/er_conceptual.png`.
+
+The conceptual diagram shows the many-to-many links directly, before they are resolved into tables.
+
+![Conceptual ER diagram](er_diagram/er_conceptual.png)
+
+How the many-to-many links are resolved in the logical design:
+- student to section: enrollment
+- course to course (prerequisites): course_prerequisite
+- student to class_session: attendance (through enrollment)
+- section to classroom: section_meeting
+
 ## ER to relational mapping
 
 Rules used:
@@ -49,6 +63,7 @@ Rules used:
 - Calculated values (seats taken, invoice balance, attendance rate) are not stored. They are computed by queries, so they can never disagree with the real rows.
 - BR-16 is enforced by composite foreign keys in attendance, so a mark can only link an enrollment and a class session of the same section.
 - user_account has two nullable unique foreign keys. A CHECK makes the role match which key is set: a student account has only student_id, a teacher account has only teacher_id, and administrator, registrar and finance accounts have neither.
+- Re-enrolling after a drop reuses the same enrollment row. The pair (student_id, section_id) is unique (BR-02), so the enrollment procedure sets status back to 'active' and updates enrolled_on, instead of inserting a second row. Attendance and audit rows that point to the enrollment stay valid. final_score must be empty for a dropped enrollment.
 
 ## Functional dependencies
 Notation: A -> B means A determines B. Only dependencies that hold under the business rules are listed.
@@ -136,40 +151,49 @@ The risk is that section_id could be stored inconsistently. The composite foreig
 
 ## Relational algebra
 
-Notation: σ = selection, π = projection, ⋈ = natural join (on the shared key columns), − = difference, ÷ = division, γ = grouping with aggregate. Attribute names are written as in the relations of the mapping section.
+Notation: σ = selection, π = projection, ⋈(condition) = join on an explicit condition, − = difference, ÷ = division, γ = grouping with aggregate. Each relation is given an alias (s, d, e and so on) so that columns with the same name in different tables, such as name, status, enrolled_on, department_id and capacity, are never joined by accident.
 
 **RA-1. Students of the department with code 'CS'**
-π student_no, name (σ code = 'CS' (student ⋈ department))
+π s.student_no, s.name (σ d.code = 'CS' (student s ⋈(s.department_id = d.department_id) department d))
 
 **RA-2. Courses of 4 or more credits with their department**
-π course_code, title, credits (σ credits >= 4 (course ⋈ department))
+π c.course_code, c.title, c.credits, d.name (σ c.credits >= 4 (course c ⋈(c.department_id = d.department_id) department d))
 
 **RA-3. Students who passed a course (score 60 or more)**
-π student_no, course_code (σ final_score >= 60 (student ⋈ enrollment ⋈ section ⋈ course))
+π s.student_no, c.course_code
+(σ e.final_score >= 60
+(student s ⋈(s.student_id = e.student_id) enrollment e
+ ⋈(e.section_id = sec.section_id) section sec
+ ⋈(sec.course_id = c.course_id) course c))
 
 **RA-4. Timetable of one student in one semester**
-π course_code, title, weekday, start_period, end_period, building, room_no
-(σ student_no = 'S0001' ∧ semester.name = 'Fall 2026' ∧ status = 'active'
-(student ⋈ enrollment ⋈ section ⋈ course ⋈ semester ⋈ section_meeting ⋈ classroom))
+π c.course_code, c.title, m.weekday, m.start_period, m.end_period, r.building, r.room_no
+(σ s.student_no = 'S0001' ∧ sem.name = 'Fall 2026' ∧ e.status = 'active'
+(student s ⋈(s.student_id = e.student_id) enrollment e
+ ⋈(e.section_id = sec.section_id) section sec
+ ⋈(sec.course_id = c.course_id) course c
+ ⋈(sec.semester_id = sem.semester_id) semester sem
+ ⋈(sec.section_id = m.section_id) section_meeting m
+ ⋈(m.classroom_id = r.classroom_id) classroom r))
 
 **RA-5. Seats taken in each section**
-γ section_id; COUNT(enrollment_id) → seats_taken (σ status = 'active' (enrollment))
+γ e.section_id; COUNT(e.enrollment_id) → seats_taken (σ e.status = 'active' (enrollment e))
 
 **RA-6. Students with no enrollment in a given semester**
-π student_id (student) − π student_id (σ semester.name = 'Fall 2026' (enrollment ⋈ section ⋈ semester))
+π s.student_id (student s) − π e.student_id (σ sem.name = 'Fall 2026' (enrollment e ⋈(e.section_id = sec.section_id) section sec ⋈(sec.semester_id = sem.semester_id) semester sem))
 
 **RA-7. Invoices not fully paid**
-Let PAID = γ invoice_id; SUM(amount) → paid (payment).
-π invoice_id, student_id, amount, paid (σ amount > paid (invoice ⋈ PAID))
+PAID = γ p.invoice_id; SUM(p.amount) → paid (payment p)
+π i.invoice_id, i.student_id, i.amount, x.paid (σ i.amount > x.paid (invoice i ⋈(i.invoice_id = x.invoice_id) PAID x))
 Invoices with no payment at all need a left outer join, because they have no row in PAID.
 
 **RA-8. Students who passed every prerequisite of course 'DB301'**
-Let PASSED = π student_id, course_id (σ final_score >= 60 (enrollment ⋈ section)).
-Let PREREQ = π required_course_id → course_id (σ course_id = (π course_id (σ course_code = 'DB301' (course))) (course_prerequisite)).
-PASSED ÷ PREREQ
+PASSED = π e.student_id, sec.course_id (σ e.final_score >= 60 (enrollment e ⋈(e.section_id = sec.section_id) section sec))
+PREREQ = π p.required_course_id → course_id (course_prerequisite p ⋈(p.course_id = c.course_id) (σ c.course_code = 'DB301' (course c)))
+Result = PASSED ÷ PREREQ
 This is the expression behind BR-05.
 
-Each expression is meant to be written later as an SQL query on the same tables, so the group can show that the algebra and the SQL answer the same question.
+Each expression is written later as an SQL query on the same tables, so the group can show that the algebra and the SQL answer the same question.
 
 ## Data dictionary
 
