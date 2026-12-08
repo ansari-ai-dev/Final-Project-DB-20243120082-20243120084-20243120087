@@ -87,18 +87,23 @@ Each rule must have a test that shows it is enforced. "Planned enforcement" may 
 
 All data is invented. No real person's details are used.
 
-| Data | Planned rows | Basis |
+| Data | Rows | Basis |
 |---|---|---|
-| Departments | 5 | |
-| Teachers | 60 | |
-| Students | 1,000 | |
-| Courses | 40 | |
+| Departments | 5 | CS, SE, AI, MA, BA |
+| Teachers | 60 | 2 inactive |
+| Students | 1,000 | 25 inactive; three cohorts starting in different semesters |
+| Courses | 40 | 30 prerequisite links |
 | Classrooms | 40 | |
-| Semesters | 3 | two past with results, one current |
-| Sections | about 375 | about 125 per semester |
-| Enrollments | about 15,000 | 1,000 students x 5 courses x 3 semesters |
-| Attendance marks | about 160,000 | 10,000 past enrollments x 16 sessions |
-| Invoices | about 3,000 | 1,000 students x 3 semesters |
+| Semesters | 4 | two past with results, one current (Fall 2026), one open for registration (Spring 2027) |
+| Sections | 399 | about 100 per semester |
+| Section meetings | 668 | weekly timetable slots |
+| Enrollments | 14,224 | 14,095 active, 129 dropped |
+| Class sessions | 6,384 | |
+| Attendance marks | 192,925 | one per enrolled student per past session |
+| Invoices | 2,575 | one per student per semester of study |
+| Payments | 3,050 | partial and full payments |
+| User accounts | 1,065 | admin, registrar, finance, teachers, students |
+| Grade audit rows | 398 | registrar score corrections |
 
 This is far above the 50-record minimum, so that index comparisons show a measurable difference.
 
