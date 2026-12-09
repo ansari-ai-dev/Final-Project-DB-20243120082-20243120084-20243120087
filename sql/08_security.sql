@@ -33,13 +33,61 @@ SET DEFAULT ROLE 'role_student'   TO 'student_test'@'localhost';
 SET DEFAULT ROLE 'role_finance'   TO 'finance_test'@'localhost';
 
 -- Link the test users to application accounts (login_name = MySQL user name).
--- student_id 1 and teacher_id 1 must exist in the data. The hash is a dummy value.
+-- student_id and teacher_id are unique in user_account, so the script picks a student with an
+-- active enrollment and a teacher with sections who do not have an account yet.
+-- The hash is a dummy value, not a real password.
 INSERT IGNORE INTO user_account (login_name, password_hash, role, status, student_id, teacher_id) VALUES
   ('admin_test',     'not-a-real-hash', 'administrator', 'active', NULL, NULL),
   ('registrar_test', 'not-a-real-hash', 'registrar',     'active', NULL, NULL),
-  ('finance_test',   'not-a-real-hash', 'finance',       'active', NULL, NULL),
-  ('teacher_test',   'not-a-real-hash', 'teacher',       'active', NULL, 1),
-  ('student_test',   'not-a-real-hash', 'student',       'active', 1,    NULL);
+  ('finance_test',   'not-a-real-hash', 'finance',       'active', NULL, NULL);
+
+INSERT IGNORE INTO user_account (login_name, password_hash, role, status, student_id, teacher_id)
+SELECT 'student_test', 'not-a-real-hash', 'student', 'active', s.student_id, NULL
+FROM student s
+WHERE EXISTS (SELECT 1 FROM enrollment e WHERE e.student_id = s.student_id AND e.status = 'active')
+  AND NOT EXISTS (SELECT 1 FROM user_account ua WHERE ua.student_id = s.student_id)
+ORDER BY s.student_id
+LIMIT 1;
+
+INSERT IGNORE INTO user_account (login_name, password_hash, role, status, student_id, teacher_id)
+SELECT 'teacher_test', 'not-a-real-hash', 'teacher', 'active', NULL, t.teacher_id
+FROM teacher t
+WHERE EXISTS (SELECT 1 FROM section sec WHERE sec.teacher_id = t.teacher_id)
+  AND NOT EXISTS (SELECT 1 FROM user_account ua WHERE ua.teacher_id = t.teacher_id)
+ORDER BY t.teacher_id
+LIMIT 1;
+
+-- If every student and teacher already has an account (the generated data does), the inserts above
+-- add nothing. Then one existing account of each kind is renamed to the test login name, on the
+-- local database only. UPDATE IGNORE leaves the row alone if the name already exists, so the
+-- script can be run again.
+UPDATE IGNORE user_account
+SET login_name = 'student_test'
+WHERE account_id = (
+  SELECT account_id FROM (
+    SELECT ua.account_id
+    FROM user_account ua
+    JOIN enrollment e ON e.student_id = ua.student_id AND e.status = 'active'
+    WHERE ua.role = 'student' AND ua.status = 'active'
+    ORDER BY ua.account_id
+    LIMIT 1
+  ) pick
+);
+
+UPDATE IGNORE user_account
+SET login_name = 'teacher_test'
+WHERE account_id = (
+  SELECT account_id FROM (
+    SELECT ua.account_id
+    FROM user_account ua
+    JOIN section sec ON sec.teacher_id = ua.teacher_id
+    WHERE ua.role = 'teacher' AND ua.status = 'active'
+    ORDER BY ua.account_id
+    LIMIT 1
+  ) pick
+);
+-- Check: this must list five rows (admin, registrar, finance, student, teacher).
+SELECT login_name, role, student_id, teacher_id FROM user_account WHERE login_name LIKE '%\_test';
 
 -- ============================================================
 -- 3. Views (SQL SECURITY DEFINER: the view reads the tables, the user only needs the view)
