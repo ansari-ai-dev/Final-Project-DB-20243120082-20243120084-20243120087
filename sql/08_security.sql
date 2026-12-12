@@ -235,6 +235,19 @@ BEGIN
   ON DUPLICATE KEY UPDATE mark = p_mark;
 END$$
 
+DROP PROCEDURE IF EXISTS sp_my_enroll$$
+
+CREATE PROCEDURE sp_my_enroll(IN p_section_id INT, OUT p_status VARCHAR(10), OUT p_message VARCHAR(200))
+SQL SECURITY DEFINER
+BEGIN
+  DECLARE v_student INT DEFAULT NULL;
+  SELECT student_id INTO v_student FROM v_me WHERE role = 'student' LIMIT 1;
+  IF v_student IS NULL THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Not allowed: only a student account can enroll';
+  END IF;
+  CALL sp_enroll_student(v_student, p_section_id, p_status, p_message);
+END$$
+
 DELIMITER ;
 
 -- ============================================================
@@ -271,6 +284,7 @@ GRANT INSERT, DELETE ON smart_campus.course_prerequisite TO 'role_registrar';
 GRANT INSERT, UPDATE, DELETE ON smart_campus.section_meeting TO 'role_registrar';
 GRANT INSERT ON smart_campus.enrollment TO 'role_registrar';
 GRANT UPDATE (status, enrolled_on) ON smart_campus.enrollment TO 'role_registrar';
+GRANT EXECUTE ON PROCEDURE smart_campus.sp_enroll_student TO 'role_registrar';
 
 -- Teacher: views for reading, procedures for writing
 GRANT SELECT ON smart_campus.v_teacher_timetable TO 'role_teacher';
@@ -285,16 +299,16 @@ GRANT SELECT ON smart_campus.v_my_timetable  TO 'role_student';
 GRANT SELECT ON smart_campus.v_my_grades     TO 'role_student';
 GRANT SELECT ON smart_campus.v_my_attendance TO 'role_student';
 GRANT SELECT ON smart_campus.v_my_invoices   TO 'role_student';
--- Enable when Baqir's enrollment procedure exists (replace the name if it differs):
--- GRANT EXECUTE ON PROCEDURE smart_campus.sp_enroll_student TO 'role_student';
+-- Students enroll only themselves, through a wrapper around Baqir's sp_enroll_student:
+GRANT EXECUTE ON PROCEDURE smart_campus.sp_my_enroll TO 'role_student';
 
 -- Finance: invoices, balances, limited student data. Payments are recorded by a procedure (BR-18).
 GRANT SELECT, INSERT, UPDATE ON smart_campus.invoice TO 'role_finance';
 GRANT SELECT ON smart_campus.payment             TO 'role_finance';
 GRANT SELECT ON smart_campus.v_finance_students  TO 'role_finance';
 GRANT SELECT ON smart_campus.v_invoice_balance   TO 'role_finance';
--- Enable when Baqir's payment procedure exists (replace the name if it differs):
--- GRANT EXECUTE ON PROCEDURE smart_campus.sp_record_payment TO 'role_finance';
+-- Payments go through Baqir's sp_pay_invoice (BR-18):
+GRANT EXECUTE ON PROCEDURE smart_campus.sp_pay_invoice TO 'role_finance';
 
 -- ============================================================
 -- 6. Tests. Connect as each user (mysql -u student_test -p) and run the line.
