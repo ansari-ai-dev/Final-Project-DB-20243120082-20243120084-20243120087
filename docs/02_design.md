@@ -53,6 +53,7 @@ Rules used:
 
 ### Many-to-many relationships resolved
 
+- section to classroom: section_meeting
 - course to course (prerequisites): course_prerequisite
 - student to section: enrollment
 - enrollment to class_session: attendance
@@ -192,6 +193,7 @@ PASSED = π e.student_id, sec.course_id (σ e.final_score >= 60 (enrollment e �
 PREREQ = π p.required_course_id → course_id (course_prerequisite p ⋈(p.course_id = c.course_id) (σ c.course_code = 'DB301' (course c)))
 Result = PASSED ÷ PREREQ
 This is the expression behind BR-05.
+Note on an empty prerequisite set: if the course has no prerequisites, PREREQ is empty. Division by an empty relation returns every student who appears in PASSED, so a student who has never passed any course would be missed, although a course with no prerequisites should accept every student. In SQL this is written with NOT EXISTS (there is no prerequisite that the student has not passed), which returns every student when there are no prerequisites.
 
 Each expression is written later as an SQL query on the same tables, so the group can show that the algebra and the SQL answer the same question.
 
