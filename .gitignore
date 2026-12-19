@@ -5,3 +5,4 @@ __pycache__/
 backups/
 *.log
 ~$*
+backup_before_mistake.sql
