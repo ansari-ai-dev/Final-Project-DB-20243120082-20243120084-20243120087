@@ -8,19 +8,18 @@
 --      R2  section exists
 --      R3  the semester's registration window is open today (semester.reg_start..reg_end)
 --      R4  not already enrolled (a 'dropped' row is re-activated, BR-02 keeps one row per pair)
---      R5  no overdue unpaid invoice (BR-11)
+--      R5  no overdue unpaid invoice (BR-11: due_date < today AND amount - payments > 0; enrolling only)
 --      R6  every prerequisite course was passed (course_prerequisite)
 --      R7  the section has a free seat (BR-03)
 --      R8  no timetable clash with the student's other active sections (section_meeting periods)
---      R9  credit load of the semester stays within the limit (BR-10)
+--      R9  credit load of the semester stays within 25 credits (BR-10)
 --    p_status: 'ENROLLED' | 'REJECTED' (a rule said no) | 'ERROR' (unexpected, nothing saved)
 --
 -- 2) sp_pay_invoice(invoice, amount, method, reference, OUT status, OUT message)
 --    Records a tuition payment only if it does not exceed the open balance (BR-18).
 --
--- !! The three constants at the top of sp_enroll_student (pass mark, credit limit) are my
--- !! reading of Esa's data and BR numbers. CONFIRM them in docs/01_requirements.md and change
--- !! the DEFAULT values if the requirements say something else.
+-- Constants confirmed by Esa (group lead): pass mark 60 (BR-13), credit limit 25 per semester (BR-10).
+-- BR-11 (overdue unpaid invoice blocks enrolling) is implemented in R5 exactly as Esa described it.
 --
 -- Why FOR UPDATE: the second of two simultaneous callers waits until the first commits, then
 -- sees the new seat count (Phase 5 "last seat"). Lock order is always student, then section,
@@ -41,9 +40,9 @@ CREATE PROCEDURE sp_enroll_student(
     OUT p_message    VARCHAR(200)
 )
 proc: BEGIN
-    -- ---- constants to CONFIRM with Esa's requirements (BR-10 and the pass mark) ----
-    DECLARE c_pass_mark   DECIMAL(5,2) DEFAULT 60;   -- a prerequisite counts as passed at this score
-    DECLARE c_max_credits INT          DEFAULT 20;   -- max credits per student per semester (data max is 19)
+    -- ---- constants confirmed by Esa: BR-13 (pass mark) and BR-10 (credit limit) ----
+    DECLARE c_pass_mark   DECIMAL(5,2) DEFAULT 60;   -- BR-13: a prerequisite counts as passed at this score
+    DECLARE c_max_credits INT          DEFAULT 25;   -- BR-10: max credits per student per semester
 
     DECLARE v_student_status VARCHAR(10) DEFAULT NULL;
     DECLARE v_course_id   INT      DEFAULT NULL;
