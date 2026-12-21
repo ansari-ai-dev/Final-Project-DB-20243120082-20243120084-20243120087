@@ -32,7 +32,7 @@ DB_PORT = int(os.getenv("DB_PORT", "3306"))
 DB_NAME = os.getenv("DB_NAME", "smart_campus")
 APP_HOST = os.getenv("APP_HOST", "127.0.0.1")
 APP_PORT = int(os.getenv("APP_PORT", "8000"))
-MAX_CREDITS = int(os.getenv("MAX_CREDITS", "20"))
+MAX_CREDITS = int(os.getenv("MAX_CREDITS", "25"))
 IDLE_SECONDS = 20 * 60
 MAX_FAILS, LOCK_SECONDS = 5, 30
 
